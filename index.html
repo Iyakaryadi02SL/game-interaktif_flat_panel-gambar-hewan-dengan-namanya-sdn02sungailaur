@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Game Mencocokkan Hewan</title>
+
+<style>
+    /* === STYLE DASAR HALAMAN === */
+    body {
+        margin: 0;
+        background: #f2f6ff;
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: 100vh;
+        font-family: Arial, sans-serif;
+        user-select: none;
+    }
+
+    canvas {
+        background: #ffffff;
+        border: 3px solid #2c3e50;
+        touch-action: none; /* penting untuk layar sentuh */
+    }
+</style>
+</head>
+
+<body>
+
+<canvas id="gameCanvas"></canvas>
+
+<script>
+/* =====================================================
+   PENGATURAN AWAL KANVAS
+===================================================== */
+const canvas = document.getElementById("gameCanvas");
+const ctx = canvas.getContext("2d");
+
+function resizeCanvas() {
+    canvas.width = window.innerWidth * 0.95;
+    canvas.height = window.innerHeight * 0.9;
+}
+resizeCanvas();
+window.addEventListener("resize", resizeCanvas);
+
+/* =====================================================
+   DATA GAME
+   👉 GANTI GAMBAR & NAMA HEWAN DI SINI
+===================================================== */
+const animals = [
+    { name: "Kucing", img: "https://i.imgur.com/6b7ZQkM.png" },
+    { name: "Anjing", img: "https://i.imgur.com/Rx1QyQF.png" },
+    { name: "Gajah",  img: "https://i.imgur.com/D4yKX9z.png" },
+    { name: "Singa",  img: "https://i.imgur.com/VyZlD8m.png" },
+    { name: "Sapi",   img: "https://i.imgur.com/7kKQF6n.png" }
+];
+// ↑ Ganti URL gambar dengan gambar Anda sendiri (PNG/JPG)
+
+/* =====================================================
+   VARIABEL GAME
+===================================================== */
+let score = 0;
+let draggedItem = null;
+let offsetX = 0;
+let offsetY = 0;
+
+const imageBoxes = [];
+const nameBoxes = [];
+
+/* =====================================================
+   MEMUAT GAMBAR
+===================================================== */
+animals.forEach(animal => {
+    const img = new Image();
+    img.src = animal.img;
+    animal.imageObj = img;
+});
+
+/* =====================================================
+   MEMBUAT POSISI GAMBAR & TEKS
+===================================================== */
+function setupGame() {
+    imageBoxes.length = 0;
+    nameBoxes.length = 0;
+    score = 0;
+
+    const boxSize = canvas.height / 6;
+    const leftX = canvas.width * 0.1;
+    const rightX = canvas.width * 0.65;
+
+    animals.forEach((animal, index) => {
+        imageBoxes.push({
+            animal: animal.name,
+            image: animal.imageObj,
+            x: leftX,
+            y: boxSize * (index + 1),
+            size: boxSize,
+            locked: false
+        });
+
+        nameBoxes.push({
+            animal: animal.name,
+            text: animal.name,
+            x: rightX,
+            y: boxSize * (index + 1),
+            width: boxSize * 1.6,
+            height: boxSize * 0.6,
+            startX: rightX,
+            startY: boxSize * (index + 1),
+            locked: false
+        });
+    });
+}
+setupGame();
+
+/* =====================================================
+   GAMBAR SEMUA ELEMEN
+===================================================== */
+function draw() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+
+    // Judul
+    ctx.fillStyle = "#2c3e50";
+    ctx.font = "bold 36px Arial";
+    ctx.fillText("Cocokkan Hewan dengan Namanya", 40, 50);
+
+    // Skor
+    ctx.font = "28px Arial";
+    ctx.fillText("Skor: " + score, canvas.width - 160, 50);
+
+    // Gambar Hewan
+    imageBoxes.forEach(box => {
+        ctx.strokeStyle = "#34495e";
+        ctx.lineWidth = 3;
+        ctx.strokeRect(box.x, box.y, box.size, box.size);
+        ctx.drawImage(box.image, box.x + 10, box.y + 10, box.size - 20, box.size - 20);
+    });
+
+    // Kotak Nama
+    nameBoxes.forEach(box => {
+        ctx.fillStyle = box.locked ? "#2ecc71" : "#3498db";
+        ctx.fillRect(box.x, box.y, box.width, box.height);
+
+        ctx.fillStyle = "#ffffff";
+        ctx.font = "bold 26px Arial";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText(box.text, box.x + box.width / 2, box.y + box.height / 2);
+    });
+}
+
+/* =====================================================
+   LOGIKA DRAG & DROP (MOUSE + SENTUH)
+===================================================== */
+function getPos(evt) {
+    const rect = canvas.getBoundingClientRect();
+    const x = (evt.touches ? evt.touches[0].clientX : evt.clientX) - rect.left;
+    const y = (evt.touches ? evt.touches[0].clientY : evt.clientY) - rect.top;
+    return { x, y };
+}
+
+function startDrag(evt) {
+    const pos = getPos(evt);
+    nameBoxes.forEach(box => {
+        if (!box.locked &&
+            pos.x > box.x && pos.x < box.x + box.width &&
+            pos.y > box.y && pos.y < box.y + box.height) {
+            draggedItem = box;
+            offsetX = pos.x - box.x;
+            offsetY = pos.y - box.y;
+        }
+    });
+}
+
+function drag(evt) {
+    if (!draggedItem) return;
+    const pos = getPos(evt);
+    draggedItem.x = pos.x - offsetX;
+    draggedItem.y = pos.y - offsetY;
+}
+
+function endDrag() {
+    if (!draggedItem) return;
+
+    imageBoxes.forEach(box => {
+        if (!box.locked &&
+            draggedItem.x < box.x + box.size &&
+            draggedItem.x + draggedItem.width > box.x &&
+            draggedItem.y < box.y + box.size &&
+            draggedItem.y + draggedItem.height > box.y) {
+
+            if (draggedItem.animal === box.animal) {
+                draggedItem.x = box.x + box.size + 10;
+                draggedItem.y = box.y + box.size / 2 - draggedItem.height / 2;
+                draggedItem.locked = true;
+                box.locked = true;
+                score++;
+            }
+        }
+    });
+
+    if (!draggedItem.locked) {
+        draggedItem.x = draggedItem.startX;
+        draggedItem.y = draggedItem.startY;
+    }
+
+    draggedItem = null;
+}
+
+/* =====================================================
+   EVENT LISTENER
+===================================================== */
+canvas.addEventListener("mousedown", startDrag);
+canvas.addEventListener("mousemove", drag);
+canvas.addEventListener("mouseup", endDrag);
+
+canvas.addEventListener("touchstart", startDrag);
+canvas.addEventListener("touchmove", drag);
+canvas.addEventListener("touchend", endDrag);
+
+/* =====================================================
+   GAME LOOP
+===================================================== */
+function gameLoop() {
+    draw();
+    requestAnimationFrame(gameLoop);
+}
+gameLoop();
+
+</script>
+
+</body>
+</html>
